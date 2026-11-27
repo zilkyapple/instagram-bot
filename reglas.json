@@ -1,0 +1,23 @@
+{
+  "respuesta_por_defecto": "¡Hola! Gracias por escribirnos 🙌 En un ratito te respondemos.",
+  "horas_entre_respuestas_por_defecto": 12,
+  "palabras_clave": [
+    {
+      "nombre": "Precio",
+      "activa": true,
+      "donde": ["dm", "comentario"],
+      "modo": "contiene",
+      "palabras": ["precio", "precios", "cuanto sale", "cuanto cuesta", "valor"],
+      "respuesta_dm": "¡Hola! Te paso los precios: (escribí acá tu lista de precios o el link al catálogo).",
+      "respuesta_publica": ["¡Te escribimos por privado! 📩", "¡Listo, revisá tus mensajes! 💌", "¡Te mandamos la info por DM! ✨"]
+    },
+    {
+      "nombre": "Envíos",
+      "activa": true,
+      "donde": ["dm"],
+      "modo": "contiene",
+      "palabras": ["envio", "envios", "mandan", "llega"],
+      "respuesta_dm": "Hacemos envíos a todo el país. Pasanos tu código postal y te decimos el costo."
+    }
+  ]
+}
