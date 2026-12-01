@@ -33,6 +33,8 @@ Todo está en `reglas.json`:
 | `NOMBRE_NEGOCIO` | Aparece en la política de privacidad |
 | `EMAIL_CONTACTO` | Opcional, aparece en la política de privacidad |
 | `GRAPH_VERSION` | Opcional, por defecto `v25.0` |
+| `GRAPH_BASE` | Opcional. `https://graph.instagram.com` (por defecto) o `https://graph.facebook.com` si el token es de inicio de sesión con Facebook |
+| `SEND_NODE` | Opcional. `me` (por defecto) o el ID de la página / cuenta de Instagram desde donde se envían los mensajes |
 
 ## Webhook
 

@@ -65,9 +65,11 @@ async function graph(pathname, body) {
   return { ok: res.ok, data };
 }
 
-const enviarDM = (igsid, texto) => graph('me/messages', { recipient: { id: igsid }, message: { text: texto } });
+// Con el inicio de sesión de Instagram se envía a "me"; con el de Facebook, al ID de la página o de la cuenta de Instagram.
+const NODO_ENVIO = process.env.SEND_NODE || 'me';
+const enviarDM = (igsid, texto) => graph(`${NODO_ENVIO}/messages`, { recipient: { id: igsid }, message: { text: texto } });
 const respuestaPrivada = (commentId, texto) =>
-  graph('me/messages', { recipient: { comment_id: commentId }, message: { text: texto } });
+  graph(`${NODO_ENVIO}/messages`, { recipient: { comment_id: commentId }, message: { text: texto } });
 const respuestaPublica = (commentId, texto) => graph(`${commentId}/replies`, { message: texto });
 
 const elegir = (v) => (Array.isArray(v) ? v[Math.floor(Math.random() * v.length)] : v);
