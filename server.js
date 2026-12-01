@@ -133,7 +133,10 @@ async function procesarAviso(body) {
       await procesarMensaje(ev, miId).catch((e) => console.error('Error en DM:', e));
     }
     for (const ch of entry.changes || []) {
-      if (ch.field === 'comments') {
+      if (ch.field === 'messages' && ch.value) {
+        // Algunas versiones mandan los mensajes como "changes" en vez de "messaging"
+        await procesarMensaje(ch.value, miId).catch((e) => console.error('Error en DM:', e));
+      } else if (ch.field === 'comments') {
         await procesarComentario(ch.value, miId).catch((e) => console.error('Error en comentario:', e));
       }
     }
@@ -175,6 +178,7 @@ Los eliminamos dentro de los 30 días y te confirmamos por el mismo medio.</p>`)
 const server = http.createServer((req, res) => {
   const url = new URL(req.url, `http://${req.headers.host || 'localhost'}`);
 
+  if (url.pathname === '/webhook') console.log(`${req.method} /webhook`);
   if (req.method === 'GET' && url.pathname === '/webhook') {
     const ok = url.searchParams.get('hub.mode') === 'subscribe' &&
       VERIFY_TOKEN && url.searchParams.get('hub.verify_token') === VERIFY_TOKEN;
@@ -187,6 +191,7 @@ const server = http.createServer((req, res) => {
     req.on('data', (c) => chunks.push(c));
     req.on('end', () => {
       const raw = Buffer.concat(chunks);
+      console.log(`Aviso recibido de Meta (${raw.length} bytes): ${raw.toString('utf8').slice(0, 600)}`);
       if (!firmaValida(raw, req.headers['x-hub-signature-256'])) {
         console.warn('Aviso con firma inválida, ignorado');
         res.writeHead(401); return res.end();
