@@ -212,8 +212,10 @@ const server = http.createServer((req, res) => {
     res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' }); return res.end(BORRAR);
   }
   if (req.method === 'GET' && url.pathname === '/') {
-    res.writeHead(200, { 'Content-Type': 'text/plain; charset=utf-8' });
-    return res.end('Bot de Instagram funcionando');
+    let html = 'Airam King';
+    try { html = fs.readFileSync(path.join(__dirname, 'inicio.html'), 'utf8'); } catch {}
+    res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
+    return res.end(html);
   }
   res.writeHead(404); res.end();
 });
