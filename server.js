@@ -218,7 +218,25 @@ const server = http.createServer((req, res) => {
   res.writeHead(404); res.end();
 });
 
+// Diagnóstico al arrancar: verifica la página/cuenta y suscribe la página a la app
+async function diagnostico() {
+  if (!ACCESS_TOKEN || NODO_ENVIO === 'me') return;
+  const base = `${GRAPH_BASE}/${GRAPH_VERSION}/${NODO_ENVIO}`;
+  const h = { Authorization: `Bearer ${ACCESS_TOKEN}` };
+  try {
+    const info = await fetch(`${base}?fields=name,instagram_business_account{id,username}`, { headers: h }).then((r) => r.json());
+    console.log('Diagnóstico cuenta:', JSON.stringify(info));
+    const sub = await fetch(`${base}/subscribed_apps?subscribed_fields=messages,messaging_postbacks,feed`, { method: 'POST', headers: h }).then((r) => r.json());
+    console.log('Diagnóstico suscripción de la página:', JSON.stringify(sub));
+    const subs = await fetch(`${base}/subscribed_apps`, { headers: h }).then((r) => r.json());
+    console.log('Diagnóstico apps suscriptas:', JSON.stringify(subs));
+  } catch (e) {
+    console.error('Diagnóstico falló:', e.message);
+  }
+}
+
 if (require.main === module) {
+  diagnostico();
   server.listen(PORT, () => {
     console.log(`Bot escuchando en el puerto ${PORT}`);
     if (!ACCESS_TOKEN) console.warn('Falta IG_ACCESS_TOKEN: no se podrá responder');
