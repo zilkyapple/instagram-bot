@@ -1,0 +1,12 @@
+# Visita el bot cada 10 minutos para que Render no lo duerma y los seguimientos salgan a horario.
+name: Mantener despierto el bot
+on:
+  schedule:
+    - cron: '*/10 * * * *'
+  workflow_dispatch:
+jobs:
+  despertar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - run: curl -fsS --retry 3 --max-time 90 https://instagram-bot-kafm.onrender.com/salud
