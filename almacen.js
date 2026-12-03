@@ -3,7 +3,8 @@
 const fs = require('node:fs');
 const path = require('node:path');
 
-const DATABASE_URL = process.env.DATABASE_URL || '';
+const URL_CRUDA = (process.env.DATABASE_URL || '').trim();
+const DATABASE_URL = /^postgres(ql)?:\/\//.test(URL_CRUDA) ? URL_CRUDA : '';
 const RULES_PATH = process.env.RULES_PATH || path.join(__dirname, 'reglas.json');
 
 async function sql(query, params = []) {
