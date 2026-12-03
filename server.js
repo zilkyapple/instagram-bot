@@ -232,6 +232,18 @@ async function diagnostico() {
     console.log('Diagnóstico suscripción de la página:', JSON.stringify(sub));
     const subs = await fetch(`${base}/subscribed_apps`, { headers: h }).then((r) => r.json());
     console.log('Diagnóstico apps suscriptas:', JSON.stringify(subs));
+    // Páginas de Facebook a las que tiene acceso el token, y qué Instagram tiene vinculado cada una
+    const paginas = await fetch(`${GRAPH_BASE}/${GRAPH_VERSION}/me/accounts?fields=id,name,access_token,instagram_business_account{id,username}`, { headers: h }).then((r) => r.json());
+    const lista = (paginas.data || []).map((p) => ({ id: p.id, nombre: p.name, instagram: p.instagram_business_account || null }));
+    console.log('Diagnóstico páginas:', JSON.stringify(paginas.error || lista));
+    for (const p of paginas.data || []) {
+      if (!p.instagram_business_account || p.instagram_business_account.id !== NODO_ENVIO || !p.access_token) continue;
+      const ph = { Authorization: `Bearer ${p.access_token}` };
+      const r1 = await fetch(`${GRAPH_BASE}/${GRAPH_VERSION}/${p.id}/subscribed_apps?subscribed_fields=messages,messaging_postbacks,feed`, { method: 'POST', headers: ph }).then((r) => r.json());
+      console.log(`Diagnóstico suscripción página ${p.name}:`, JSON.stringify(r1));
+      const r2 = await fetch(`${GRAPH_BASE}/${GRAPH_VERSION}/${p.id}/subscribed_apps`, { headers: ph }).then((r) => r.json());
+      console.log(`Diagnóstico apps de la página ${p.name}:`, JSON.stringify(r2));
+    }
   } catch (e) {
     console.error('Diagnóstico falló:', e.message);
   }
