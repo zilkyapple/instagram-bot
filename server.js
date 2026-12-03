@@ -79,10 +79,20 @@ async function graph(pathname, body) {
   if (!res.ok) console.error('Error de Instagram', res.status, JSON.stringify(data));
   return { ok: res.ok, data };
 }
-async function graphGet(pathname) {
-  const res = await fetch(`${GRAPH_BASE}/${GRAPH_VERSION}/${pathname}`, { headers: { Authorization: `Bearer ${ACCESS_TOKEN}` } });
+async function graphGet(pathname, token = ACCESS_TOKEN) {
+  const res = await fetch(`${GRAPH_BASE}/${GRAPH_VERSION}/${pathname}`, { headers: { Authorization: `Bearer ${token}` } });
   return res.json().catch(() => ({}));
 }
+// Algunas consultas (perfil del usuario, si te sigue) exigen el permiso de la página de Facebook vinculada
+let tokenPagina = '';
+async function obtenerTokenPagina() {
+  if (tokenPagina || !ACCESS_TOKEN || NODO_ENVIO === 'me') return tokenPagina;
+  const r = await graphGet('me/accounts?fields=id,name,access_token,instagram_business_account{id}');
+  const p = (r.data || []).find((x) => x.instagram_business_account?.id === NODO_ENVIO);
+  tokenPagina = p?.access_token || '';
+  return tokenPagina;
+}
+const graphPerfil = async (pathname) => graphGet(pathname, (await obtenerTokenPagina()) || ACCESS_TOKEN);
 
 const elegir = (v) => {
   const lista = (Array.isArray(v) ? v : [v]).filter((x) => x && String(x).trim());
@@ -117,7 +127,7 @@ const respuestaPublica = (commentId, texto) => graph(`${commentId}/replies`, { m
 
 // ¿La persona sigue a la cuenta? Si Instagram no lo informa, devolvemos null (no se bloquea la entrega).
 async function sigueALaCuenta(igsid) {
-  const r = await graphGet(`${igsid}?fields=username,name,is_user_follow_business`);
+  const r = await graphPerfil(`${igsid}?fields=username,name,is_user_follow_business`);
   if (r && typeof r.is_user_follow_business === 'boolean') return { sigue: r.is_user_follow_business, username: r.username, nombre: r.name };
   if (r?.error) console.warn('No pude saber si sigue la cuenta:', r.error.message);
   return { sigue: null, username: r?.username, nombre: r?.name };
@@ -128,7 +138,7 @@ async function completarPerfil(igsid) {
   try {
     const c = await almacen.contacto(igsid);
     if (c?.username) return c;
-    const r = await graphGet(`${igsid}?fields=username,name`);
+    const r = await graphPerfil(`${igsid}?fields=username,name`);
     if (r?.username || r?.name) await almacen.tocarContacto(igsid, { username: r.username, nombre: r.name });
   } catch (e) { console.warn('No pude leer el perfil:', e.message); }
 }
@@ -196,8 +206,8 @@ async function alTocarBoton(igsid, payload) {
     await almacen.evento(igsid, regla.id, 'boton');
     if (!regla.pedir_seguir) return entregar(regla, igsid, ctx).then(() => true);
     const s = await sigueALaCuenta(igsid);
-    if (s.sigue === true || s.sigue === null) {
-      if (s.sigue) await almacen.marcarSigue(igsid, true);
+    if (s.sigue === true) {
+      await almacen.marcarSigue(igsid, true);
       await entregar(regla, igsid, { ...ctx, username: ctx.username || s.username });
     } else {
       await enviar({ id: igsid }, mensaje(variables(regla.seguir_texto, ctx) || 'Antes de mandártelo: seguime y tocá el botón 👇',
