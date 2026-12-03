@@ -1,0 +1,395 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#111111">
+<title>Panel · Airam King</title>
+<style>
+  :root{--bg:#f4f2ef;--card:#fff;--ink:#141414;--mute:#6b6761;--line:#e4e0da;--acc:#e1306c;--acc2:#833ab4;--ok:#1d9a5b;--warn:#b54708;--r:14px}
+  *{box-sizing:border-box}
+  body{margin:0;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:var(--bg);color:var(--ink);-webkit-font-smoothing:antialiased}
+  header{position:sticky;top:0;z-index:5;background:#111;color:#fff;padding:14px 18px calc(14px);display:flex;align-items:center;gap:12px}
+  header .logo{width:34px;height:34px;border-radius:10px;background:linear-gradient(135deg,var(--acc2),var(--acc),#f77737);display:grid;place-items:center;font-weight:800}
+  header h1{font-size:17px;margin:0;font-weight:700;letter-spacing:.2px}
+  header small{display:block;color:#bbb;font-weight:400;font-size:12px}
+  main{max-width:760px;margin:0 auto;padding:18px 14px 120px}
+  h2{font-size:15px;text-transform:uppercase;letter-spacing:.8px;color:var(--mute);margin:26px 4px 10px}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:16px;margin-bottom:12px}
+  .regla{display:flex;gap:12px;align-items:flex-start;cursor:pointer}
+  .regla .info{flex:1;min-width:0}
+  .regla h3{margin:0 0 6px;font-size:16px}
+  .regla.apagada{opacity:.55}
+  .chips{display:flex;flex-wrap:wrap;gap:6px}
+  .chip{background:#f1eee9;border-radius:999px;padding:4px 10px;font-size:13px}
+  .chip.dm{background:#ede4fb;color:#5b2a9a}
+  .chip.co{background:#fde3ec;color:#a3164b}
+  .chip.pub{background:#e6f4ec;color:#11683c}
+  .mute{color:var(--mute);font-size:13px}
+  .thumbs{display:flex;gap:4px;margin-top:8px}
+  .thumbs img{width:34px;height:34px;object-fit:cover;border-radius:6px}
+  .switch{position:relative;width:46px;height:28px;flex:none}
+  .switch input{opacity:0;width:0;height:0}
+  .switch span{position:absolute;inset:0;background:#ccc;border-radius:99px;transition:.2s}
+  .switch span:before{content:"";position:absolute;width:22px;height:22px;left:3px;top:3px;background:#fff;border-radius:50%;transition:.2s;box-shadow:0 1px 3px #0003}
+  .switch input:checked+span{background:var(--ok)}
+  .switch input:checked+span:before{transform:translateX(18px)}
+  button{font:inherit;cursor:pointer;border-radius:12px;border:1px solid var(--line);background:#fff;padding:11px 16px;font-weight:600}
+  button.prim{background:var(--ink);color:#fff;border-color:var(--ink)}
+  button.acc{background:linear-gradient(135deg,var(--acc2),var(--acc));color:#fff;border:0}
+  button.peligro{color:#b42318;border-color:#f3c3be}
+  button:disabled{opacity:.5}
+  .fab{position:fixed;right:18px;bottom:calc(20px + env(safe-area-inset-bottom));z-index:6;padding:15px 22px;border-radius:999px;box-shadow:0 6px 20px #e1306c55;font-size:16px}
+  label.campo{display:block;font-weight:600;margin:18px 0 6px;font-size:14px}
+  .ayuda{font-weight:400;color:var(--mute);font-size:13px;display:block;margin-top:2px}
+  input[type=text],input[type=number],textarea,select{width:100%;font:inherit;font-size:16px;padding:12px;border:1px solid var(--line);border-radius:12px;background:#fff;color:var(--ink)}
+  textarea{min-height:110px;resize:vertical}
+  .opcion{display:flex;gap:10px;align-items:flex-start;padding:12px;border:1px solid var(--line);border-radius:12px;margin-bottom:8px;cursor:pointer;background:#fff}
+  .opcion input{margin-top:3px;width:18px;height:18px;accent-color:var(--acc)}
+  .opcion.on{border-color:var(--acc);background:#fff6f9}
+  .entrada-chips{display:flex;flex-wrap:wrap;gap:6px;padding:8px;border:1px solid var(--line);border-radius:12px;background:#fff}
+  .entrada-chips input{border:0;flex:1;min-width:120px;padding:6px}
+  .entrada-chips input:focus{outline:none}
+  .chip.x{display:inline-flex;align-items:center;gap:6px;background:#141414;color:#fff}
+  .chip.x b{cursor:pointer;opacity:.7}
+  .grilla{display:grid;grid-template-columns:repeat(auto-fill,minmax(96px,1fr));gap:8px;margin-top:8px}
+  .foto{position:relative;border-radius:10px;overflow:hidden;aspect-ratio:1;background:#ddd;cursor:pointer;border:3px solid transparent}
+  .foto img{width:100%;height:100%;object-fit:cover;display:block}
+  .foto .tipo{position:absolute;left:4px;bottom:4px;background:#000a;color:#fff;font-size:10px;padding:2px 6px;border-radius:6px}
+  .foto.sel{border-color:var(--acc)}
+  .foto.sel:after{content:"✓";position:absolute;top:4px;right:4px;width:22px;height:22px;border-radius:50%;background:var(--acc);color:#fff;display:grid;place-items:center;font-weight:800;font-size:13px}
+  .fila{display:flex;gap:8px;align-items:center;margin-bottom:8px}
+  .fila input{flex:1}
+  .hoja{position:fixed;inset:0;background:#0007;z-index:20;display:none;align-items:flex-end;justify-content:center}
+  .hoja.abierta{display:flex}
+  .hoja .cont{background:var(--bg);width:100%;max-width:760px;max-height:94vh;overflow:auto;border-radius:20px 20px 0 0;padding:18px 16px calc(100px + env(safe-area-inset-bottom))}
+  .hoja .barra{position:fixed;bottom:0;left:50%;transform:translateX(-50%);width:100%;max-width:760px;background:#fff;border-top:1px solid var(--line);padding:12px 16px calc(12px + env(safe-area-inset-bottom));display:flex;gap:8px}
+  .hoja .barra .prim{flex:1}
+  .titulo-hoja{display:flex;justify-content:space-between;align-items:center}
+  .titulo-hoja h2{margin:0;color:var(--ink);font-size:18px;text-transform:none;letter-spacing:0}
+  .aviso{padding:12px 14px;border-radius:12px;font-size:14px;margin:10px 0}
+  .aviso.info{background:#eef4ff;color:#1d3f8f}
+  .aviso.warn{background:#fff4e5;color:var(--warn)}
+  .toast{position:fixed;left:50%;top:16px;transform:translate(-50%,-120%);background:#111;color:#fff;padding:12px 18px;border-radius:12px;z-index:50;transition:.25s;font-weight:600}
+  .toast.ver{transform:translate(-50%,0)}
+  details summary{cursor:pointer;font-weight:600;margin-top:18px}
+  .vacio{text-align:center;padding:30px 10px;color:var(--mute)}
+  .resultado{margin-top:10px;font-weight:600}
+</style>
+</head>
+<body>
+<header>
+  <div class="logo">A</div>
+  <h1>Mis automatizaciones<small>@airamking_ · tu propio ManyChat</small></h1>
+</header>
+
+<main>
+  <div id="avisoBase"></div>
+  <h2>Automatizaciones</h2>
+  <div id="lista"></div>
+
+  <h2>Respuesta general a los DM</h2>
+  <div class="card">
+    <div class="mute">Se le manda a cualquiera que te escriba por DM algo que no coincide con ninguna automatización. Una vez cada tantas horas por persona, para no interrumpir si estás charlando a mano. <b>Dejalo vacío para apagarla.</b></div>
+    <label class="campo" for="defecto">Mensaje</label>
+    <textarea id="defecto" placeholder="Ej: ¡Hola! Gracias por escribir 🙌 En un ratito te respondo."></textarea>
+    <label class="campo" for="horas">Cada cuántas horas como máximo, por persona</label>
+    <input id="horas" type="number" min="1" max="720" inputmode="numeric">
+    <div style="margin-top:12px"><button class="prim" id="guardarGeneral">Guardar</button></div>
+  </div>
+
+  <h2>Probar</h2>
+  <div class="card">
+    <div class="mute">Escribí lo que mandaría un cliente y te digo qué automatización se activaría.</div>
+    <label class="campo" for="pruebaTexto">Mensaje o comentario</label>
+    <input id="pruebaTexto" type="text" placeholder="Ej: precio">
+    <div class="fila" style="margin-top:8px">
+      <select id="pruebaDonde"><option value="dm">Por DM</option><option value="comentario">Como comentario</option></select>
+      <button id="probar">Probar</button>
+    </div>
+    <div class="resultado" id="pruebaRes"></div>
+  </div>
+</main>
+
+<button class="acc fab" id="nueva">+ Nueva automatización</button>
+
+<div class="hoja" id="hoja" role="dialog" aria-modal="true" aria-labelledby="hojaTitulo">
+  <div class="cont">
+    <div class="titulo-hoja"><h2 id="hojaTitulo">Automatización</h2><button id="cerrar" aria-label="Cerrar">✕</button></div>
+
+    <label class="campo" for="fNombre">Nombre <span class="ayuda">Solo para vos, para reconocerla.</span></label>
+    <input id="fNombre" type="text" placeholder="Ej: Precio del reel de zapatillas">
+
+    <label class="campo">¿Cuándo se activa?</label>
+    <label class="opcion" id="oDm"><input type="checkbox" id="fDm"><div><b>Cuando me escriben por DM</b><div class="mute">Si alguien te manda la palabra por mensaje directo.</div></div></label>
+    <label class="opcion" id="oCo"><input type="checkbox" id="fCo"><div><b>Cuando comentan una publicación</b><div class="mute">Si alguien comenta la palabra en un reel o publicación.</div></div></label>
+
+    <label class="campo" for="fPalabraIn">Palabras clave <span class="ayuda">Escribí una y apretá Enter (o coma). Se ignoran mayúsculas y tildes.</span></label>
+    <div class="entrada-chips" id="fPalabras"><input id="fPalabraIn" type="text" placeholder="Ej: precio"></div>
+
+    <div id="bloqueComentarios">
+      <label class="campo">¿En qué publicaciones?</label>
+      <label class="opcion" id="oTodas"><input type="radio" name="alcance" id="fTodas"><div><b>En todas</b><div class="mute">Funciona en cualquier reel o publicación.</div></div></label>
+      <label class="opcion" id="oAlgunas"><input type="radio" name="alcance" id="fAlgunas"><div><b>Solo en las que elija</b><div class="mute">Por ejemplo, "precio" solo en un reel puntual.</div></div></label>
+      <div id="pubs" style="display:none">
+        <div class="mute" id="pubsEstado">Cargando tus publicaciones…</div>
+        <div class="grilla" id="grilla"></div>
+      </div>
+    </div>
+
+    <label class="campo" for="fDmTexto">Mensaje que le llega por DM <span class="ayuda">Puede tener links y emojis.</span></label>
+    <textarea id="fDmTexto" placeholder="Ej: ¡Hola! 🙌 Acá tenés la lista de precios: https://…"></textarea>
+
+    <div id="bloquePublica">
+      <label class="campo">Respuesta pública al comentario <span class="ayuda">Opcional. Si ponés varias, el bot elige una al azar para que no se vea repetido.</span></label>
+      <div id="fPublicas"></div>
+      <button id="agregarPublica" type="button">+ Agregar otra respuesta</button>
+    </div>
+
+    <details>
+      <summary>Opciones avanzadas</summary>
+      <label class="campo" for="fModo">Cómo se compara la palabra</label>
+      <select id="fModo">
+        <option value="contiene">El mensaje contiene la palabra (recomendado)</option>
+        <option value="palabra_completa">Contiene la palabra suelta (no dentro de otra)</option>
+        <option value="exacto">El mensaje es exactamente la palabra</option>
+        <option value="empieza_con">El mensaje empieza con la palabra</option>
+      </select>
+    </details>
+
+    <div id="fErr"></div>
+    <div style="margin-top:24px"><button class="peligro" id="borrar" type="button">Eliminar automatización</button></div>
+  </div>
+  <div class="barra">
+    <button id="cancelar" type="button">Cancelar</button>
+    <button class="prim" id="guardar" type="button">Guardar</button>
+  </div>
+</div>
+
+<div class="toast" id="toast" role="status"></div>
+
+<script>
+let estado = { palabras_clave: [] };
+let pubsCache = null;
+let editando = null; // índice o -1 (nueva)
+let borrador = null;
+
+const $ = (id) => document.getElementById(id);
+const el = (tag, props = {}, ...hijos) => {
+  const n = document.createElement(tag);
+  for (const [k, v] of Object.entries(props)) {
+    if (k === 'class') n.className = v; else if (k === 'text') n.textContent = v;
+    else if (k.startsWith('on')) n.addEventListener(k.slice(2), v); else n.setAttribute(k, v);
+  }
+  for (const h of hijos) if (h) n.append(h);
+  return n;
+};
+function toast(msg) { const t = $('toast'); t.textContent = msg; t.classList.add('ver'); clearTimeout(t._t); t._t = setTimeout(() => t.classList.remove('ver'), 2200); }
+
+async function api(ruta, opts = {}) {
+  const r = await fetch(ruta, { ...opts, headers: { 'Content-Type': 'application/json' }, credentials: 'same-origin' });
+  const d = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(d.error || `Error ${r.status}`);
+  return d;
+}
+
+async function cargar() {
+  const d = await api('/api/reglas');
+  estado = d.reglas || { palabras_clave: [] };
+  estado.palabras_clave = estado.palabras_clave || [];
+  if (!d.guardaEnBase) $('avisoBase').replaceChildren(el('div', { class: 'aviso warn', text: 'Atención: falta conectar la base de datos. Los cambios funcionan, pero se pierden si el servidor se reinicia.' }));
+  $('defecto').value = Array.isArray(estado.respuesta_por_defecto) ? estado.respuesta_por_defecto[0] || '' : estado.respuesta_por_defecto || '';
+  $('horas').value = estado.horas_entre_respuestas_por_defecto ?? 12;
+  pintar();
+}
+
+const comoLista = (v) => (Array.isArray(v) ? v : v ? [v] : []);
+
+function pintar() {
+  const cont = $('lista');
+  cont.replaceChildren();
+  if (!estado.palabras_clave.length) {
+    cont.append(el('div', { class: 'card vacio', text: 'Todavía no tenés automatizaciones. Tocá "+ Nueva automatización" para crear la primera.' }));
+    return;
+  }
+  estado.palabras_clave.forEach((r, i) => {
+    const sw = el('label', { class: 'switch', title: 'Prender / apagar', onclick: (e) => e.stopPropagation() });
+    const cb = el('input', { type: 'checkbox' }); cb.checked = r.activa !== false;
+    cb.addEventListener('change', async () => { r.activa = cb.checked; await guardarTodo(cb.checked ? 'Automatización prendida' : 'Automatización apagada'); });
+    sw.append(cb, el('span'));
+    const donde = comoLista(r.donde);
+    const chips = el('div', { class: 'chips' });
+    if (!donde.length || donde.includes('dm')) chips.append(el('span', { class: 'chip dm', text: 'DM' }));
+    if (!donde.length || donde.includes('comentario')) chips.append(el('span', { class: 'chip co', text: 'Comentarios' }));
+    const pubs = comoLista(r.publicaciones);
+    if (donde.includes('comentario')) chips.append(el('span', { class: 'chip pub', text: pubs.length ? `${pubs.length} publicación${pubs.length > 1 ? 'es' : ''}` : 'Todas las publicaciones' }));
+    comoLista(r.palabras).forEach((p) => chips.append(el('span', { class: 'chip', text: p })));
+    const thumbs = el('div', { class: 'thumbs' });
+    (r.publicaciones_info || []).slice(0, 6).forEach((p) => p.imagen && thumbs.append(el('img', { src: p.imagen, alt: '', loading: 'lazy', referrerpolicy: 'no-referrer' })));
+    const msg = comoLista(r.respuesta_dm)[0] || '(sin mensaje por DM)';
+    cont.append(el('div', { class: 'card regla' + (r.activa === false ? ' apagada' : ''), onclick: () => abrir(i) },
+      el('div', { class: 'info' }, el('h3', { text: r.nombre || 'Sin nombre' }), chips,
+        el('div', { class: 'mute', style: 'margin-top:8px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis', text: '→ ' + msg }), thumbs),
+      sw));
+  });
+}
+
+// ----- Editor -----
+function abrir(i) {
+  editando = i;
+  const r = i >= 0 ? estado.palabras_clave[i] : { nombre: '', activa: true, donde: ['dm', 'comentario'], modo: 'contiene', palabras: [], publicaciones: [], publicaciones_info: [], respuesta_dm: [''], respuesta_publica: ['¡Te mandé la info por DM! 📩', '¡Listo, revisá tus mensajes! 💌'] };
+  borrador = JSON.parse(JSON.stringify(r));
+  borrador.donde = comoLista(borrador.donde).length ? comoLista(borrador.donde) : ['dm', 'comentario'];
+  borrador.palabras = comoLista(borrador.palabras);
+  borrador.publicaciones = comoLista(borrador.publicaciones);
+  borrador.publicaciones_info = borrador.publicaciones_info || [];
+  borrador.respuesta_publica = comoLista(borrador.respuesta_publica);
+  $('hojaTitulo').textContent = i >= 0 ? 'Editar automatización' : 'Nueva automatización';
+  $('fNombre').value = borrador.nombre || '';
+  $('fDm').checked = borrador.donde.includes('dm');
+  $('fCo').checked = borrador.donde.includes('comentario');
+  $('fModo').value = borrador.modo || 'contiene';
+  $('fDmTexto').value = comoLista(borrador.respuesta_dm)[0] || '';
+  $(borrador.publicaciones.length ? 'fAlgunas' : 'fTodas').checked = true;
+  $('borrar').style.display = i >= 0 ? '' : 'none';
+  $('fErr').replaceChildren();
+  pintarPalabras(); pintarPublicas(); actualizarVisibles();
+  $('hoja').classList.add('abierta');
+  document.body.style.overflow = 'hidden';
+  $('hoja').querySelector('.cont').scrollTop = 0;
+}
+function cerrar() { $('hoja').classList.remove('abierta'); document.body.style.overflow = ''; }
+
+function actualizarVisibles() {
+  const co = $('fCo').checked;
+  $('bloqueComentarios').style.display = co ? '' : 'none';
+  $('bloquePublica').style.display = co ? '' : 'none';
+  $('oDm').classList.toggle('on', $('fDm').checked);
+  $('oCo').classList.toggle('on', co);
+  $('oTodas').classList.toggle('on', $('fTodas').checked);
+  $('oAlgunas').classList.toggle('on', $('fAlgunas').checked);
+  const elegir = co && $('fAlgunas').checked;
+  $('pubs').style.display = elegir ? '' : 'none';
+  if (elegir) cargarPublicaciones();
+}
+
+function pintarPalabras() {
+  const cont = $('fPalabras'); const inp = $('fPalabraIn');
+  cont.querySelectorAll('.chip').forEach((c) => c.remove());
+  borrador.palabras.forEach((p, i) => {
+    cont.insertBefore(el('span', { class: 'chip x' }, document.createTextNode(p),
+      el('b', { text: '✕', role: 'button', 'aria-label': 'Quitar ' + p, onclick: () => { borrador.palabras.splice(i, 1); pintarPalabras(); } })), inp);
+  });
+}
+function agregarPalabra() {
+  const inp = $('fPalabraIn');
+  inp.value.split(',').map((s) => s.trim()).filter(Boolean).forEach((p) => { if (!borrador.palabras.includes(p)) borrador.palabras.push(p); });
+  inp.value = ''; pintarPalabras();
+}
+
+function pintarPublicas() {
+  const cont = $('fPublicas'); cont.replaceChildren();
+  borrador.respuesta_publica.forEach((t, i) => {
+    const inp = el('input', { type: 'text', placeholder: 'Ej: ¡Te escribí por privado! 📩' }); inp.value = t;
+    inp.addEventListener('input', () => { borrador.respuesta_publica[i] = inp.value; });
+    cont.append(el('div', { class: 'fila' }, inp, el('button', { type: 'button', text: '✕', 'aria-label': 'Quitar respuesta', onclick: () => { borrador.respuesta_publica.splice(i, 1); pintarPublicas(); } })));
+  });
+}
+
+async function cargarPublicaciones() {
+  if (!pubsCache) {
+    $('pubsEstado').textContent = 'Cargando tus publicaciones…';
+    try { pubsCache = (await api('/api/publicaciones')).publicaciones; }
+    catch (e) { $('pubsEstado').textContent = 'No pude traer tus publicaciones: ' + e.message; return; }
+  }
+  $('pubsEstado').textContent = 'Tocá las publicaciones donde querés que funcione.';
+  const g = $('grilla'); g.replaceChildren();
+  pubsCache.forEach((p) => {
+    const sel = borrador.publicaciones.includes(p.id);
+    const caja = el('div', { class: 'foto' + (sel ? ' sel' : ''), title: p.texto || p.tipo, role: 'button', tabindex: '0', 'aria-pressed': String(sel) },
+      p.imagen ? el('img', { src: p.imagen, alt: p.texto || p.tipo, loading: 'lazy', referrerpolicy: 'no-referrer' }) : null,
+      el('span', { class: 'tipo', text: p.tipo }));
+    const alternar = () => {
+      const i = borrador.publicaciones.indexOf(p.id);
+      if (i >= 0) { borrador.publicaciones.splice(i, 1); borrador.publicaciones_info = borrador.publicaciones_info.filter((x) => x.id !== p.id); }
+      else { borrador.publicaciones.push(p.id); borrador.publicaciones_info.push({ id: p.id, imagen: p.imagen, texto: p.texto, link: p.link }); }
+      caja.classList.toggle('sel'); caja.setAttribute('aria-pressed', String(caja.classList.contains('sel')));
+    };
+    caja.addEventListener('click', alternar);
+    caja.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); alternar(); } });
+    g.append(caja);
+  });
+}
+
+function error(msg) { $('fErr').replaceChildren(el('div', { class: 'aviso warn', text: msg })); $('fErr').scrollIntoView({ behavior: 'smooth', block: 'center' }); }
+
+async function guardarEditor() {
+  agregarPalabra();
+  const donde = [];
+  if ($('fDm').checked) donde.push('dm');
+  if ($('fCo').checked) donde.push('comentario');
+  if (!donde.length) return error('Elegí si se activa por DM, por comentario o por las dos.');
+  if (!borrador.palabras.length) return error('Agregá al menos una palabra clave.');
+  const dm = $('fDmTexto').value.trim();
+  const publicas = borrador.respuesta_publica.map((s) => s.trim()).filter(Boolean);
+  if (!dm && !(donde.includes('comentario') && publicas.length)) return error('Escribí el mensaje que le llega por DM.');
+  const algunas = donde.includes('comentario') && $('fAlgunas').checked;
+  if (algunas && !borrador.publicaciones.length) return error('Elegí al menos una publicación, o marcá "En todas".');
+  const r = {
+    ...borrador,
+    nombre: $('fNombre').value.trim() || borrador.palabras[0],
+    donde, modo: $('fModo').value,
+    publicaciones: algunas ? borrador.publicaciones : [],
+    publicaciones_info: algunas ? borrador.publicaciones_info : [],
+    respuesta_dm: dm ? [dm] : [],
+    respuesta_publica: donde.includes('comentario') ? publicas : [],
+  };
+  if (editando >= 0) estado.palabras_clave[editando] = r; else estado.palabras_clave.unshift(r);
+  if (await guardarTodo('¡Guardado! Ya está funcionando ✅')) cerrar();
+}
+
+async function guardarTodo(msg) {
+  try {
+    const d = await api('/api/reglas', { method: 'PUT', body: JSON.stringify(estado) });
+    estado = d.reglas; pintar(); toast(msg || 'Guardado'); return true;
+  } catch (e) { toast('No se pudo guardar: ' + e.message); await cargar().catch(() => {}); return false; }
+}
+
+// ----- Eventos -----
+$('nueva').addEventListener('click', () => abrir(-1));
+$('cerrar').addEventListener('click', cerrar);
+$('cancelar').addEventListener('click', cerrar);
+$('guardar').addEventListener('click', guardarEditor);
+$('borrar').addEventListener('click', async () => {
+  if (editando < 0) return;
+  if (!confirm('¿Eliminar esta automatización? No se puede deshacer.')) return;
+  estado.palabras_clave.splice(editando, 1);
+  if (await guardarTodo('Automatización eliminada')) cerrar();
+});
+['fDm', 'fCo', 'fTodas', 'fAlgunas'].forEach((id) => $(id).addEventListener('change', actualizarVisibles));
+$('fPalabraIn').addEventListener('keydown', (e) => {
+  if (e.key === 'Enter' || e.key === ',') { e.preventDefault(); agregarPalabra(); }
+  else if (e.key === 'Backspace' && !e.target.value && borrador.palabras.length) { borrador.palabras.pop(); pintarPalabras(); }
+});
+$('fPalabraIn').addEventListener('blur', agregarPalabra);
+$('fPalabras').addEventListener('click', () => $('fPalabraIn').focus());
+$('agregarPublica').addEventListener('click', () => { borrador.respuesta_publica.push(''); pintarPublicas(); });
+$('guardarGeneral').addEventListener('click', async () => {
+  estado.respuesta_por_defecto = $('defecto').value.trim();
+  estado.horas_entre_respuestas_por_defecto = Number($('horas').value) || 12;
+  await guardarTodo(estado.respuesta_por_defecto ? 'Respuesta general guardada' : 'Respuesta general apagada');
+});
+$('probar').addEventListener('click', async () => {
+  const texto = $('pruebaTexto').value;
+  if (!texto.trim()) return;
+  try {
+    const d = await api('/api/probar', { method: 'POST', body: JSON.stringify({ texto, donde: $('pruebaDonde').value }) });
+    $('pruebaRes').textContent = d.regla ? `✅ Se activa: "${d.regla}"` : ($('pruebaDonde').value === 'dm' && estado.respuesta_por_defecto ? 'Ninguna automatización. Se mandaría la respuesta general.' : 'No se activa ninguna automatización.');
+  } catch (e) { $('pruebaRes').textContent = 'Error: ' + e.message; }
+});
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && $('hoja').classList.contains('abierta')) cerrar(); });
+
+cargar().catch((e) => $('lista').replaceChildren(el('div', { class: 'card aviso warn', text: 'No pude cargar: ' + e.message })));
+</script>
+</body>
+</html>

@@ -14,16 +14,21 @@ const GRAPH_BASE = process.env.GRAPH_BASE || 'https://graph.instagram.com';
 const NEGOCIO = process.env.NOMBRE_NEGOCIO || 'nuestro negocio';
 const CONTACTO = process.env.EMAIL_CONTACTO || '';
 
-// ---------- Reglas (mensajes editables) ----------
-const RULES_PATH = process.env.RULES_PATH || path.join(__dirname, 'reglas.json');
-function cargarReglas() {
+// ---------- Reglas (mensajes editables desde el panel) ----------
+const almacen = require('./almacen');
+let reglasActuales = almacen.leerArchivo();
+async function iniciarReglas() {
   try {
-    return JSON.parse(fs.readFileSync(RULES_PATH, 'utf8'));
+    const guardadas = await almacen.leer('reglas');
+    if (guardadas) reglasActuales = guardadas;
+    else await almacen.guardar('reglas', reglasActuales); // primera vez: copia las reglas de ejemplo
+    console.log(`Reglas cargadas (${almacen.usaBase() ? 'base de datos' : 'archivo'}): ${(reglasActuales.palabras_clave || []).length}`);
   } catch (e) {
-    console.error('No pude leer reglas.json:', e.message);
-    return { palabras_clave: [] };
+    console.error('No pude leer las reglas guardadas:', e.message);
   }
 }
+const cargarReglas = () => reglasActuales;
+function fijarReglas(r) { reglasActuales = r; }
 
 const normalizar = (s) =>
   String(s || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').trim();
@@ -45,11 +50,16 @@ function coincide(texto, regla) {
   });
 }
 
-function buscarRegla(texto, donde) {
+function buscarRegla(texto, donde, mediaId) {
   const reglas = cargarReglas();
-  return (reglas.palabras_clave || []).find(
-    (r) => r.activa !== false && (!r.donde || r.donde.includes(donde)) && coincide(texto, r)
-  );
+  return (reglas.palabras_clave || []).find((r) => {
+    if (r.activa === false) return false;
+    if (r.donde && !r.donde.includes(donde)) return false;
+    // Si la regla eligió publicaciones puntuales, en comentarios solo vale para esas
+    if (donde === 'comentario' && Array.isArray(r.publicaciones) && r.publicaciones.length &&
+        !r.publicaciones.includes(mediaId)) return false;
+    return coincide(texto, r);
+  });
 }
 
 // ---------- Llamadas a la API de Instagram ----------
@@ -72,7 +82,10 @@ const respuestaPrivada = (commentId, texto) =>
   graph(`${NODO_ENVIO}/messages`, { recipient: { comment_id: commentId }, message: { text: texto } });
 const respuestaPublica = (commentId, texto) => graph(`${commentId}/replies`, { message: texto });
 
-const elegir = (v) => (Array.isArray(v) ? v[Math.floor(Math.random() * v.length)] : v);
+const elegir = (v) => {
+  const lista = (Array.isArray(v) ? v : [v]).filter((x) => x && String(x).trim());
+  return lista.length ? lista[Math.floor(Math.random() * lista.length)] : '';
+};
 
 // Evita responder dos veces el mismo aviso (Meta a veces reenvía)
 const vistos = new Map();
@@ -97,7 +110,7 @@ async function procesarMensaje(ev, miId) {
   const reglas = cargarReglas();
   const regla = buscarRegla(texto, 'dm');
   let respuesta = regla?.respuesta_dm;
-  if (!respuesta) {
+  if (!regla) {
     // La respuesta por defecto sale como máximo una vez cada X horas por persona,
     // para no interrumpir cuando estás charlando a mano con el cliente.
     const horas = Number(reglas.horas_entre_respuestas_por_defecto ?? 12);
@@ -108,7 +121,8 @@ async function procesarMensaje(ev, miId) {
     ultimaPorDefecto.set(ev.sender.id, Date.now());
   }
   console.log(`DM de ${ev.sender.id}: "${texto}" -> regla ${regla ? regla.nombre : 'por defecto'}`);
-  await enviarDM(ev.sender.id, elegir(respuesta));
+  const texto_respuesta = elegir(respuesta);
+  if (texto_respuesta) await enviarDM(ev.sender.id, texto_respuesta);
 }
 
 async function procesarComentario(valor, miId) {
@@ -117,12 +131,13 @@ async function procesarComentario(valor, miId) {
   if (valor.parent_id) return;         // solo comentarios principales, no respuestas
   if (yaVisto(`c_${valor.id}`)) return;
 
-  const regla = buscarRegla(valor.text, 'comentario');
+  const regla = buscarRegla(valor.text, 'comentario', valor.media?.id);
   if (!regla) return;
-  if (regla.publicaciones && regla.publicaciones.length && !regla.publicaciones.includes(valor.media?.id)) return;
   console.log(`Comentario de @${valor.from?.username}: "${valor.text}" -> regla ${regla.nombre}`);
-  if (regla.respuesta_dm) await respuestaPrivada(valor.id, elegir(regla.respuesta_dm));
-  if (regla.respuesta_publica) await respuestaPublica(valor.id, elegir(regla.respuesta_publica));
+  const dm = elegir(regla.respuesta_dm);
+  const publica = elegir(regla.respuesta_publica);
+  if (dm) await respuestaPrivada(valor.id, dm);
+  if (publica) await respuestaPublica(valor.id, publica);
 }
 
 async function procesarAviso(body) {
@@ -174,6 +189,105 @@ const BORRAR = pagina('Eliminación de datos', `
 la palabra <b>BORRAR MIS DATOS</b>${CONTACTO ? `, o escribinos a ${CONTACTO}` : ''}.
 Los eliminamos dentro de los 30 días y te confirmamos por el mismo medio.</p>`);
 
+// ---------- Panel de control ----------
+const PANEL_CLAVE = process.env.PANEL_CLAVE || '';
+function autorizado(req) {
+  if (!PANEL_CLAVE) return false;
+  const h = req.headers.authorization || '';
+  if (!h.startsWith('Basic ')) return false;
+  const clave = Buffer.from(h.slice(6), 'base64').toString('utf8').split(':').slice(1).join(':');
+  const a = crypto.createHash('sha256').update(clave).digest();
+  const b = crypto.createHash('sha256').update(PANEL_CLAVE).digest();
+  return crypto.timingSafeEqual(a, b);
+}
+function pedirClave(res) {
+  if (!PANEL_CLAVE) {
+    res.writeHead(503, { 'Content-Type': 'text/plain; charset=utf-8' });
+    return res.end('Falta configurar PANEL_CLAVE en Render para usar el panel.');
+  }
+  res.writeHead(401, { 'WWW-Authenticate': 'Basic realm="Panel Airam King", charset="UTF-8"', 'Content-Type': 'text/plain; charset=utf-8' });
+  res.end('Clave incorrecta');
+}
+const json = (res, code, obj) => { res.writeHead(code, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' }); res.end(JSON.stringify(obj)); };
+function leerCuerpo(req, max = 1e6) {
+  return new Promise((ok, mal) => {
+    const partes = []; let n = 0;
+    req.on('data', (c) => { n += c.length; if (n > max) { mal(new Error('Demasiado grande')); req.destroy(); } else partes.push(c); });
+    req.on('end', () => ok(Buffer.concat(partes).toString('utf8')));
+    req.on('error', mal);
+  });
+}
+const txt = (v, max = 2000) => String(v ?? '').slice(0, max);
+const lista = (v, max) => (Array.isArray(v) ? v : [v]).map((x) => txt(x, max).trim()).filter(Boolean).slice(0, 30);
+// Limpia lo que manda el panel para guardar solo campos conocidos
+function limpiarReglas(r) {
+  const modos = ['contiene', 'palabra_completa', 'exacto', 'empieza_con', 'cualquiera'];
+  return {
+    respuesta_por_defecto: txt(r.respuesta_por_defecto, 1000),
+    horas_entre_respuestas_por_defecto: Math.min(Math.max(Number(r.horas_entre_respuestas_por_defecto) || 12, 1), 720),
+    palabras_clave: (Array.isArray(r.palabras_clave) ? r.palabras_clave : []).slice(0, 200).map((x, i) => ({
+      id: txt(x.id || `r${Date.now()}${i}`, 40),
+      nombre: txt(x.nombre, 80) || `Automatización ${i + 1}`,
+      activa: x.activa !== false,
+      donde: lista(x.donde, 20).filter((d) => d === 'dm' || d === 'comentario'),
+      modo: modos.includes(x.modo) ? x.modo : 'contiene',
+      palabras: lista(x.palabras, 100),
+      publicaciones: lista(x.publicaciones, 40),
+      publicaciones_info: (Array.isArray(x.publicaciones_info) ? x.publicaciones_info : []).slice(0, 30).map((p) => ({
+        id: txt(p.id, 40), imagen: txt(p.imagen, 1500), texto: txt(p.texto, 120), link: txt(p.link, 300),
+      })),
+      respuesta_dm: lista(x.respuesta_dm, 1000),
+      respuesta_publica: lista(x.respuesta_publica, 300),
+    })),
+  };
+}
+async function publicaciones() {
+  const campos = 'id,caption,media_type,media_product_type,thumbnail_url,media_url,permalink,timestamp';
+  const r = await fetch(`${GRAPH_BASE}/${GRAPH_VERSION}/${NODO_ENVIO}/media?fields=${campos}&limit=50`, {
+    headers: { Authorization: `Bearer ${ACCESS_TOKEN}` },
+  }).then((x) => x.json());
+  if (r.error) throw new Error(r.error.message);
+  return (r.data || []).map((m) => ({
+    id: m.id,
+    imagen: m.thumbnail_url || m.media_url || '',
+    texto: (m.caption || '').slice(0, 120),
+    link: m.permalink || '',
+    tipo: m.media_product_type === 'REELS' ? 'Reel' : m.media_type === 'CAROUSEL_ALBUM' ? 'Carrusel' : m.media_product_type === 'STORY' ? 'Historia' : 'Publicación',
+    fecha: m.timestamp,
+  }));
+}
+async function rutaPanel(req, res, url) {
+  if (!autorizado(req)) return pedirClave(res);
+  try {
+    if (req.method === 'GET' && url.pathname === '/panel') {
+      res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' });
+      return res.end(fs.readFileSync(path.join(__dirname, 'panel.html'), 'utf8'));
+    }
+    if (req.method === 'GET' && url.pathname === '/api/reglas') {
+      return json(res, 200, { reglas: cargarReglas(), guardaEnBase: almacen.usaBase() });
+    }
+    if (req.method === 'PUT' && url.pathname === '/api/reglas') {
+      const nuevas = limpiarReglas(JSON.parse(await leerCuerpo(req)));
+      await almacen.guardar('reglas', nuevas);
+      fijarReglas(nuevas);
+      console.log(`Reglas guardadas desde el panel: ${nuevas.palabras_clave.length}`);
+      return json(res, 200, { ok: true, reglas: nuevas });
+    }
+    if (req.method === 'GET' && url.pathname === '/api/publicaciones') {
+      return json(res, 200, { publicaciones: await publicaciones() });
+    }
+    if (req.method === 'POST' && url.pathname === '/api/probar') {
+      const { texto, donde, media } = JSON.parse(await leerCuerpo(req, 1e4));
+      const regla = buscarRegla(texto, donde === 'comentario' ? 'comentario' : 'dm', media || undefined);
+      return json(res, 200, { regla: regla ? regla.nombre : null });
+    }
+    json(res, 404, { error: 'No existe' });
+  } catch (e) {
+    console.error('Error en el panel:', e.message);
+    json(res, 500, { error: e.message });
+  }
+}
+
 // ---------- Servidor ----------
 const server = http.createServer((req, res) => {
   const url = new URL(req.url, `http://${req.headers.host || 'localhost'}`);
@@ -202,6 +316,11 @@ const server = http.createServer((req, res) => {
       try { body = JSON.parse(raw.toString('utf8')); } catch { return; }
       procesarAviso(body).catch((e) => console.error(e));
     });
+    return;
+  }
+
+  if (url.pathname === '/panel' || url.pathname.startsWith('/api/')) {
+    rutaPanel(req, res, url);
     return;
   }
 
@@ -250,6 +369,7 @@ async function diagnostico() {
 }
 
 if (require.main === module) {
+  iniciarReglas();
   diagnostico();
   server.listen(PORT, () => {
     console.log(`Bot escuchando en el puerto ${PORT}`);
@@ -258,4 +378,4 @@ if (require.main === module) {
   });
 }
 
-module.exports = { server, coincide, normalizar };
+module.exports = { server, coincide, normalizar, buscarRegla, fijarReglas, limpiarReglas };
