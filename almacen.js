@@ -3,8 +3,12 @@
 const fs = require('node:fs');
 const path = require('node:path');
 
-const URL_CRUDA = (process.env.DATABASE_URL || '').trim();
-const DATABASE_URL = /^postgres(ql)?:\/\//.test(URL_CRUDA) ? URL_CRUDA : '';
+// Acepta la conexión aunque venga con texto alrededor (por ejemplo psql '...' o DATABASE_URL="...")
+const encontrada = (process.env.DATABASE_URL || '').match(/postgres(?:ql)?:\/\/[^\s'"`]+/);
+const DATABASE_URL = encontrada ? encontrada[0] : '';
+if (process.env.DATABASE_URL && !DATABASE_URL && process.env.DATABASE_URL !== 'PEGAR_ACA') {
+  console.warn('DATABASE_URL no tiene una conexión válida (debería empezar con postgresql://)');
+}
 const RULES_PATH = process.env.RULES_PATH || path.join(__dirname, 'reglas.json');
 
 async function sql(query, params = []) {
